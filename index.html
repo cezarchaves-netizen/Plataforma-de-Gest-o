@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TaskFlow - Clone Kanban (Trello/Notion)</title>
+    <style>
+        :root {
+            --bg-gradient: linear-gradient(135deg, #1e3a8a 0%, #3b82f6 100%);
+            --column-bg: #f1f5f9;
+            --card-bg: #ffffff;
+            --text-main: #0f172a;
+            --text-muted: #64748b;
+            --primary: #2563eb;
+            --primary-hover: #1d4ed8;
+            --danger: #ef4444;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+        }
+
+        body {
+            background: var(--bg-gradient);
+            color: var(--text-main);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* Cabeçalho */
+        header {
+            background-color: rgba(15, 23, 42, 0.35);
+            backdrop-filter: blur(8px);
+            padding: 16px 32px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            color: white;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .logo {
+            font-size: 1.4rem;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .header-actions {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+        }
+
+        .sync-badge {
+            background-color: rgba(16, 185, 129, 0.2);
+            border: 1px solid #10b981;
+            color: #a7f3d0;
+            padding: 4px 12px;
+            border-radius: 999px;
+            font-size: 0.8rem;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .sync-dot {
+            width: 8px;
+            height: 8px;
+            background-color: #10b981;
+            border-radius: 50%;
+            animation: pulse 1.5s infinite;
+        }
+
+        @keyframes pulse {
+            0% { opacity: 1; }
+            50% { opacity: 0.4; }
+            100% { opacity: 1; }
+        }
+
+        .btn-reset {
+            background-color: rgba(255, 255, 255, 0.15);
+            color: white;
+            border: none;
+            padding: 8px 14px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.85rem;
+            transition: 0.2s;
+        }
+
+        .btn-reset:hover {
+            background-color: rgba(255, 255, 255, 0.25);
+        }
+
+        /* Área do Quadro Kanban */
+        .board {
+            display: flex;
+            gap: 24px;
+            padding: 32px;
+            overflow-x: auto;
+            flex: 1;
+            align-items: flex-start;
+        }
+
+        .column {
+            background-color: var(--column-bg);
+            width: 320px;
+            min-width: 320px;
+            border-radius: 12px;
+            padding: 16px;
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.15);
+            display: flex;
+            flex-direction: column;
+            max-height: calc(100vh - 130px);
+        }
+
+        .column-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 16px;
+            padding-bottom: 8px;
+            border-bottom: 2px solid #e2e8f0;
+        }
+
+        .column-title {
+            font-weight: 700;
+            font-size: 1rem;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .task-count {
+            background-color: #cbd5e1;
+            color: var(--text-main);
+            font-size: 0.75rem;
+            padding: 2px 8px;
+            border-radius: 999px;
+            font-weight: 700;
+        }
+
+        /* Lista de Cartões (Área de Drop) */
+        .task-list {
+            flex: 1;
+            min-height: 120px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            padding: 4px;
+            border-radius: 8px;
+            transition: background-color 0.2s;
+        }
+
+        .task-list.drag-over {
+            background-color: #dbeafe;
+            border: 2px dashed var(--primary);
+        }
+
+        /* Cartão Individual */
+        .card {
+            background-color: var(--card-bg);
+            padding: 14px;
+            border-radius: 8px;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+            cursor: grab;
+            transition: transform 0.15s, box-shadow 0.15s;
+            border-left: 4px solid var(--primary);
+            position: relative;
+        }
+
+        .card:active {
+            cursor: grabbing;
+        }
+
+        .card.dragging {
+            opacity: 0.5;
+            transform: scale(0.98);
+        }
+
+        .card-tags {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 8px;
+        }
+
+        .tag {
+            font-size: 0.7rem;
+            font-weight: 700;
+            padding: 3px 8px;
+            border-radius: 4px;
+            text-transform: uppercase;
+        }
+
+        .tag-dev { background-color: #dbeafe; color: #1e40af; }
+        .tag-design { background-color: #fce7f3; color: #9d174d; }
+        .tag-bug { background-color: #fee2e2; color: #991b1b; }
+
+        .btn-delete {
+            background: none;
+            border: none;
+            color: #94a3b8;
+            cursor: pointer;
+            font-size: 1rem;
+            line-height: 1;
+        }
+
+        .btn-delete:hover {
+            color: var(--danger);
+        }
+
+        .card-title {
+            font-size: 0.95rem;
+            font-weight: 600;
+            margin-bottom: 6px;
+            line-height: 1.4;
+        }
+
+        .card-footer {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-top: 10px;
+            font-size: 0.75rem;
+            color: var(--text-muted);
+        }
+
+        .avatar {
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            background-color: #3b82f6;
+            color: white;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            font-size: 0.7rem;
+        }
+
+        /* Formulário para Adicionar Cartão */
+        .add-card-form {
+            margin-top: 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .add-card-form input, .add-card-form select {
+            width: 100%;
+            padding: 8px 10px;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+            font-size: 0.85rem;
+        }
+
+        .btn-add {
+            background-color: var(--primary);
+            color: white;
+            border: none;
+            padding: 8px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 0.85rem;
+            transition: 0.2s;
+        }
+
+        .btn-add:hover {
+            background-color: var(--primary-hover);
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <div class="logo">📋 TaskFlow Kanban</div>
+        <div class="header-actions">
+            <div class="sync-badge">
+                <span class="sync-dot"></span>
+                <span>Persistência Ativa (Local)</span>
+            </div>
+            <button class="btn-reset" onclick="resetBoard()">Restaurar Padrão</button>
+        </div>
+    </header>
+
+    <main class="board">
+        <!-- Coluna 1: A Fazer -->
+        <section class="column">
+            <div class="column-header">
+                <div class="column-title">📌 A Fazer <span class="task-count" id="count-todo">0</span></div>
+            </div>
+            <div class="task-list" id="todo" ondragover="allowDrop(event)" ondragleave="leaveDrop(event)" ondrop="drop(event)"></div>
+            <form class="add-card-form" onsubmit="addTask(event, 'todo')">
+                <input type="text" placeholder="Nova tarefa..." required>
+                <select>
+                    <option value="dev">Desenvolvimento</option>
+                    <option value="design">UI/UX Design</option>
+                    <option value="bug">Correção / Bug</option>
+                </select>
+                <button type="submit" class="btn-add">+ Adicionar Cartão</button>
+            </form>
+        </section>
+
+        <!-- Coluna 2: Em Progresso -->
+        <section class="column">
+            <div class="column-header">
+                <div class="column-title">⚡ Em Progresso <span class="task-count" id="count-doing">0</span></div>
+            </div>
+            <div class="task-list" id="doing" ondragover="allowDrop(event)" ondragleave="leaveDrop(event)" ondrop="drop(event)"></div>
+            <form class="add-card-form" onsubmit="addTask(event, 'doing')">
+                <input type="text" placeholder="Nova tarefa..." required>
+                <select>
+                    <option value="dev">Desenvolvimento</option>
+                    <option value="design">UI/UX Design</option>
+                    <option value="bug">Correção / Bug</option>
+                </select>
+                <button type="submit" class="btn-add">+ Adicionar Cartão</button>
+            </form>
+        </section>
+
+        <!-- Coluna 3: Concluído -->
+        <section class="column">
+            <div class="column-header">
+                <div class="column-title">✅ Concluído <span class="task-count" id="count-done">0</span></div>
+            </div>
+            <div class="task-list" id="done" ondragover="allowDrop(event)" ondragleave="leaveDrop(event)" ondrop="drop(event)"></div>
+            <form class="add-card-form" onsubmit="addTask(event, 'done')">
+                <input type="text" placeholder="Nova tarefa..." required>
+                <select>
+                    <option value="dev">Desenvolvimento</option>
+                    <option value="design">UI/UX Design</option>
+                    <option value="bug">Correção / Bug</option>
+                </select>
+                <button type="submit" class="btn-add">+ Adicionar Cartão</button>
+            </form>
+        </section>
+    </main>
+
+    <script>
+        const defaultTasks = [
+            { id: 't1', title: 'Configurar banco PostgreSQL e Prisma', tag: 'dev', status: 'done', user: 'JS' },
+            { id: 't2', title: 'Criar protótipo do dashboard no Figma', tag: 'design', status: 'doing', user: 'AM' },
+            { id: 't3', title: 'Implementar autenticação com JWT', tag: 'dev', status: 'todo', user: 'JS' },
+            { id: 't4', title: 'Corrigir erro de responsividade no menu', tag: 'bug', status: 'todo', user: 'LC' }
+        ];
+
+        let tasks = JSON.parse(localStorage.getItem('kanban_tasks')) || defaultTasks;
+
+        const tagLabels = {
+            dev: { text: 'Dev', class: 'tag-dev', color: '#2563eb' },
+            design: { text: 'Design', class: 'tag-design', color: '#db2777' },
+            bug: { text: 'Bug', class: 'tag-bug', color: '#dc2626' }
+        };
+
+        function saveTasks() {
+            localStorage.setItem('kanban_tasks', JSON.stringify(tasks));
+            renderBoard();
+        }
+
+        function renderBoard() {
+            const columns = ['todo', 'doing', 'done'];
+            
+            columns.forEach(col => {
+                const container = document.getElementById(col);
+                container.innerHTML = '';
+                const colTasks = tasks.filter(t => t.status === col);
+                
+                document.getElementById(`count-${col}`).innerText = colTasks.length;
+
+                colTasks.forEach(task => {
+                    const tagInfo = tagLabels[task.tag];
+                    const card = document.createElement('div');
+                    card.className = 'card';
+                    card.id = task.id;
+                    card.draggable = true;
+                    card.style.borderLeftColor = tagInfo.color;
+
+                    card.ondragstart = (e) => {
+                        e.dataTransfer.setData('text/plain', task.id);
+                        card.classList.add('dragging');
+                    };
+
+                    card.ondragend = () => {
+                        card.classList.remove('dragging');
+                    };
+
+                    card.innerHTML = `
+                        <div class="card-tags">
+                            <span class="tag ${tagInfo.class}">${tagInfo.text}</span>
+                            <button class="btn-delete" onclick="deleteTask('${task.id}')" title="Excluir">&times;</button>
+                        </div>
+                        <div class="card-title">${task.title}</div>
+                        <div class="card-footer">
+                            <span>ID: #${task.id.slice(-3)}</span>
+                            <div class="avatar">${task.user}</div>
+                        </div>
+                    `;
+                    container.appendChild(card);
+                });
+            });
+        }
+
+        function allowDrop(e) {
+            e.preventDefault();
+            e.currentTarget.classList.add('drag-over');
+        }
+
+        function leaveDrop(e) {
+            e.currentTarget.classList.remove('drag-over');
+        }
+
+        function drop(e) {
+            e.preventDefault();
+            const list = e.currentTarget;
+            list.classList.remove('drag-over');
+
+            const taskId = e.dataTransfer.getData('text/plain');
+            const newStatus = list.id;
+
+            const taskIndex = tasks.findIndex(t => t.id === taskId);
+            if (taskIndex > -1) {
+                tasks[taskIndex].status = newStatus;
+                saveTasks();
+            }
+        }
+
+        function addTask(e, status) {
+            e.preventDefault();
+            const form = e.target;
+            const titleInput = form.querySelector('input');
+            const tagSelect = form.querySelector('select');
+
+            const newTask = {
+                id: 't' + Date.now(),
+                title: titleInput.value.trim(),
+                tag: tagSelect.value,
+                status: status,
+                user: 'VC'
+            };
+
+            tasks.push(newTask);
+            form.reset();
+            saveTasks();
+        }
+
+        function deleteTask(id) {
+            tasks = tasks.filter(t => t.id !== id);
+            saveTasks();
+        }
+
+        function resetBoard() {
+            tasks = [...defaultTasks];
+            saveTasks();
+        }
+
+        // Inicializar
+        renderBoard();
+    </script>
+</body>
+</html>
